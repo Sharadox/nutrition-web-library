@@ -1,10 +1,22 @@
 # nutrition-web-library
 
-> Plant-based nutrition planning: foods and recipes with nutrients per serving, energy and nutrient targets, Easy or Special meal choices, checklists and nutrient coverage.
+> Plant-based nutrition planning in TypeScript (@sharadox/nutrition-web-library): nutrient sums of foods and recipes, energy and nutrient targets with their sources, coverage, streaks, Easy or Special meal choices and shopping lists. Generic; content comes from the application.
 
 This file describes the repository itself, for language models and agents.
 
 - Repository: https://github.com/Sharadox/nutrition-web-library (Sharadox organization; main branch `index`, work on `<feature>.development` → `development` → `index`)
 - Agents: AGENTS.md (purpose, layout, commands, rules, how its specialist agent works); the workspace guide is https://github.com/Sharadox/sharadox-tool/blob/index/AGENTS.md
+- Install: `pnpm add @sharadox/nutrition-web-library`; every module is `@sharadox/nutrition-web-library/<module>`, its types `<module>/type`
+- Types: `nutrient/type` (NutrientName, Nutrients), `food/type` (Food: nutrients per 100 g), `recipe/type` (Recipe, Ingredient, RecipeStyle easy|special), `meal-plan/type` (MealPlan, MealSlot, DailyHabit), `nutrition-target/type` (NutritionProfile, NutrientTarget, NutritionTargets), `nutrition-record/type` (NutritionDay, MealRecord), `picture/type`
+- `nutrient-sum`: foodNutrients(food, grams), addNutrients(...), scaleNutrients(nutrients, factor), recipeNutrients(recipe, foods, { includeOptional }), servingNutrients(recipe, foods)
+- `food-find`: findFood(foods, identifier), foodIndex(foods); `recipe-find`: findRecipe(recipes, identifier)
+- `nutrient-unit`: NUTRIENT_UNITS, NUTRIENT_NAMES, NUTRIENT_TITLES (en, pt), nutrientUnit(name), formatNutrient(name, amount, regionalTag)
+- `nutrition-target`: ageAt, restingEnergy (Mifflin-St Jeor), dailyEnergy (resting × activity + training, then the goal), nutritionTargets(profile, today): IOM Dietary Reference Intakes with vegan adjustments (iron × 1.8, zinc × 1.5, ALA × 2 as a suggestion), adults 19 and over
+- `nutrient-note`: NUTRIENT_NOTES, nutrientNote(name): context in en and pt for B12, vitamin D, EPA and DHA, ALA, iron, zinc, iodine, calcium, fiber, lysine
+- `nutrition-source`: NUTRITION_SOURCES (title, authors, year, publication, doi, address), findNutritionSource(identifier)
+- `nutrient-coverage`: dayNutrients, dayCoverage, averageCoverage, weekCoverage (weeks from Monday), mealsDone, coverageStreak, habitStreak
+- `meal-choice`: defaultRecipeFor(slot), choicesFor(slot, style, recipes), dayPlanFor(mealPlan, record)
+- `shopping-list`: shoppingList(meals, days, { recipes, foods }, { includeOptional }): groups by category, additions (usual: false)
+- Not medical advice: population references for healthy adults.
 - Commands: pnpm install, pnpm test:unit, pnpm build, pnpm lint, pnpm type-check, pnpm verify
 - License: Sharadox Open Source License (Licença de Código Aberto Sharadox) 0.3.0; LICENSE.md links the binding Portuguese text (source/license/portuguese.md) and the English translation (source/license/english.md)
