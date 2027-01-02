@@ -1,0 +1,1587 @@
+{
+  "name": "@sharadox/nutrition-web-library",
+  "description": "Plant-based nutrition planning: foods and recipes with nutrients per serving, energy and nutrient targets, Easy or Special meal choices, checklists and nutrient coverage.",
+  "homepage": "https://sharadox.com/en/documentation/nutrition-web-library",
+  "install": "pnpm add @sharadox/nutrition-web-library",
+  "guide": "Plant-based nutrition planning in TypeScript: foods and recipes with their nutrients, daily energy and nutrient\ntargets with their sources, Easy or Special meal choices, checklists of what was eaten, nutrient coverage, streaks\nand shopping lists. Generic and unbranded: the content (foods, recipes, a meal plan) comes from the application\nusing it.\n\n> **This isn't medical advice.** The targets are population references for healthy adults, computed from published\n> sources. A doctor or a registered dietitian, and a blood test, know a person better than any formula.\n\n## The types\n\n| Path                    | Types                                                           |\n| ----------------------- | --------------------------------------------------------------- |\n| `nutrient/type`         | `NutrientName` (27 nutrients), `Nutrients` (missing = 0)        |\n| `picture/type`          | `Picture` (drawing, credited photo, or none)                    |\n| `food/type`             | `Food` (nutrients per 100 g as eaten), `FoodCategory`           |\n| `recipe/type`           | `Recipe`, `Ingredient`, `RecipeStyle` (`easy` or `special`)     |\n| `meal-plan/type`        | `MealPlan`, `MealSlot` (Easy and Special choices), `DailyHabit` |\n| `nutrition-target/type` | `NutritionProfile`, `NutrientTarget`, `NutritionTargets`        |\n| `nutrition-record/type` | `NutritionDay`, `MealRecord`                                    |\n\nText is `Translated<Locale>` from `@sharadox/internationalization-web-library/locale/type`.\n\n## API\n\n### `nutrient-sum`\n\n```ts\nimport {\n  addNutrients,\n  foodNutrients,\n  recipeNutrients,\n  scaleNutrients,\n  servingNutrients,\n} from \"@sharadox/nutrition-web-library/nutrient-sum\";\n\nfoodNutrients(oats, 50); // the nutrients in 50 g of oats\naddNutrients({ proteinGrams: 1 }, { proteinGrams: 2, fiberGrams: 3 }); // { proteinGrams: 3, fiberGrams: 3 }\nscaleNutrients({ proteinGrams: 4 }, 0.5); // { proteinGrams: 2 }\nrecipeNutrients(porridge, foods); // the whole batch, optional ingredients left out\nrecipeNutrients(porridge, foods, { includeOptional: true }); // with them\nservingNutrients(porridge, foods); // one serving: the batch ÷ servings\n```\n\n`foods` is a list of `Food` or an index from `foodIndex`. An ingredient naming an unknown food throws\n`The recipe \"porridge\" uses the unknown food \"oats\".`\n\n### `food-find` and `recipe-find`\n\n```ts\nimport { findFood, foodIndex } from \"@sharadox/nutrition-web-library/food-find\";\nimport { findRecipe } from \"@sharadox/nutrition-web-library/recipe-find\";\n\nconst index = foodIndex(foods); // throws when two foods share an identifier\nfindFood(index, \"tofu\"); // throws `Unknown food \"tofu\".` when missing\nfindRecipe(recipes, \"porridge\"); // throws `Unknown recipe \"porridge\".` when missing\n```\n\n### `nutrient-unit`\n\n```ts\nimport {\n  NUTRIENT_NAMES,\n  NUTRIENT_TITLES,\n  NUTRIENT_UNITS,\n  formatNutrient,\n  nutrientUnit,\n} from \"@sharadox/nutrition-web-library/nutrient-unit\";\n\nnutrientUnit(\"vitaminB12Micrograms\"); // { unit: \"µg\", decimals: 1 }\nformatNutrient(\"proteinGrams\", 112.34, \"pt-PT\"); // \"112,3 g\"\nformatNutrient(\"energyKilocalories\", 2850, \"en-US\"); // \"2,850 kcal\"\nNUTRIENT_TITLES.fiberGrams; // { en: \"Fiber\", pt: \"Fibra\" }\nNUTRIENT_NAMES; // every nutrient, in display order\n```\n\nUnits: `kcal` for energy, then `g`, `mg` or `µg` as the name ends. Decimals: 0 for energy and the larger\nmilligram and microgram amounts, 1 for grams, iron, zinc and vitamins D, B12 and E, 2 for lysine and riboflavin.\n\n### `nutrition-target`\n\n```ts\nimport { ageAt, dailyEnergy, nutritionTargets, restingEnergy } from \"@sharadox/nutrition-web-library/nutrition-target\";\n\nconst profile = {\n  birthDate: \"1990-01-15\",\n  sex: \"male\",\n  heightCentimeters: 180,\n  weightKilograms: 70,\n  activityFactor: 1.4,\n  trainingKilocalories: 400,\n  goal: \"maintain\",\n  diet: \"vegan\",\n} as const;\n\nageAt(profile.birthDate, \"2026-12-27\"); // 36\nrestingEnergy(profile, \"2026-12-27\");\ndailyEnergy(profile, \"2026-12-27\");\nnutritionTargets(profile, \"2026-12-27\"); // { restingKilocalories, dailyKilocalories, targets }\n```\n\n`today` is a parameter (`yyyy-mm-dd`), so results never depend on the clock. Targets are rounded to each\nnutrient's display decimals. Adults only: under 19 throws.\n\n### `nutrient-note`\n\n```ts\nimport { NUTRIENT_NOTES, nutrientNote } from \"@sharadox/nutrition-web-library/nutrient-note\";\n\nnutrientNote(\"vitaminDMicrograms\"); // { en: \"Mostly made by the skin in sunlight; …\", pt: \"…\" }\n```\n\nNotes in English and European Portuguese for the targets that need context (B12, vitamin D, EPA and DHA, ALA,\niron, zinc, iodine, calcium, fiber, lysine).\n\n### `nutrition-source`\n\n```ts\nimport { NUTRITION_SOURCES, findNutritionSource } from \"@sharadox/nutrition-web-library/nutrition-source\";\n\nfindNutritionSource(\"mifflin-st-jeor-1990\"); // { title, authors, year, publication, doi, address }\n```\n\nEvery `NutrientTarget.source` is an identifier of this list (a test checks it), and foods name theirs too\n(`usda-food-data-central`, `insa-food-composition-table`).\n\n### `nutrient-coverage`\n\n```ts\nimport {\n  averageCoverage,\n  coverageStreak,\n  dayCoverage,\n  dayNutrients,\n  habitStreak,\n  mealsDone,\n  weekCoverage,\n} from \"@sharadox/nutrition-web-library/nutrient-coverage\";\n\nconst context = { recipes, foods };\ndayNutrients(day, context); // meals marked done (serving × servings eaten) plus the extras\ndayCoverage(day, context, targets); // [{ nutrient, amount, minimum, maximum, share, state, source, hardFromFood }]\naverageCoverage(days, context, targets); // the average day\nweekCoverage(days, context, targets); // [{ weekStart: \"2026-12-21\", days: 5, coverage }], weeks from Monday\nmealsDone(day, mealPlan); // { done: 3, total: 5 }\ncoverageStreak(days, mealPlan, \"2026-12-27\"); // days in a row with every slot done\nhabitStreak(days, \"vitamin-b12\", \"2026-12-27\"); // days in a row with the habit done\n```\n\n`state` is `below` (under the minimum), `above` (over the maximum) or `within`. `share` is the amount over the\nminimum (or over the maximum when there is only one). Streaks count back from `today`; an unfinished today doesn't\nbreak them.\n\n### `meal-choice`\n\n```ts\nimport { choicesFor, dayPlanFor, defaultRecipeFor } from \"@sharadox/nutrition-web-library/meal-choice\";\n\ndefaultRecipeFor(breakfast); // the slot's first Easy recipe\nchoicesFor(dinner, \"special\", recipes); // the Special choices, as recipes\ndayPlanFor(mealPlan, todayRecord); // [{ slot, recipe, servings, done, chosen }]: the record's choice, else the default\n```\n\n### `shopping-list`\n\n```ts\nimport { shoppingList } from \"@sharadox/nutrition-web-library/shopping-list\";\n\nshoppingList(dayPlanFor(mealPlan), 7, { recipes, foods });\n// { days: 7, groups: [{ category: \"legume\", items: [{ food, grams, portions, usual }] }, …], additions: [\"lentils\"] }\n```\n\nGrams are rounded up, portions to one decimal; groups go legume, soy, grain, vegetable, fruit, seed, nut, cacao,\ndrink, condiment, the largest amounts first. `additions` lists the foods the plan added (`usual: false`).\n`{ includeOptional: true }` buys the optional ingredients too.\n\n## The targets and where they come from\n\nThe primary set is the **Institute of Medicine's Dietary Reference Intakes** (now the National Academies), chosen\nbecause they state the vegetarian adjustments. EFSA's values are close and serve where the IOM has none.\n\n| Nutrient            | Target                                                                                                         | Source                                       |\n| ------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |\n| Resting energy      | 10 × kg + 6.25 × cm − 5 × age + 5 (men) or − 161 (women)                                                       | Mifflin et al. 1990                          |\n| Daily energy        | resting × activity factor + training kcal; +250 gaining slowly (≈0.25 kg a week), −300 losing slowly; ±5% band | Mifflin et al. 1990                          |\n| Protein             | ≥ 1.6 g/kg (profile can change it)                                                                             | ISSN 2017 (Jäger et al.); Morton et al. 2018 |\n| Fat                 | 20–35% of energy                                                                                               | IOM 2005 (Acceptable Macronutrient Range)    |\n| Saturated fat       | < 10% of energy                                                                                                | WHO Healthy Diet                             |\n| Carbohydrate        | the energy left after protein and fat, never under 3 g/kg                                                      | ACSM, AND and DC 2016 (Thomas et al.)        |\n| Fiber               | ≥ 14 g per 1000 kcal; no upper limit, see the note                                                             | IOM 2005                                     |\n| Plant omega-3 (ALA) | ≥ 2 × the Adequate Intake (1.6 g men, 1.1 g women): a vegan suggestion                                         | Academy of Nutrition and Dietetics 2016      |\n| EPA and DHA         | 250 mg, information only (`hardFromFood`)                                                                      | EFSA 2010                                    |\n| Lysine              | ≥ 30 mg/kg                                                                                                     | WHO/FAO/UNU 2007                             |\n| Iron                | 1.8 × the RDA (8 mg men and women over 50, 18 mg women 19–50); ≤ 45 mg                                         | IOM 2001                                     |\n| Zinc                | 1.5 × the RDA (11 mg men, 8 mg women); ≤ 40 mg                                                                 | IOM 2001                                     |\n| Calcium             | 1000 mg (1200 mg women over 50, men over 70); ≤ 2500 mg (2000 mg over 50)                                      | IOM 2011                                     |\n| Magnesium           | 400/310 mg (19–30), 420/320 mg (31+), men/women                                                                | IOM 1997                                     |\n| Potassium           | 3400 mg men, 2600 mg women                                                                                     | NASEM 2019                                   |\n| Sodium              | < 2000 mg                                                                                                      | WHO Healthy Diet                             |\n| Iodine              | 150 µg; ≤ 1100 µg                                                                                              | IOM 2001                                     |\n| Selenium            | 55 µg; ≤ 400 µg                                                                                                | IOM 2000                                     |\n| Vitamin C           | 90 mg men, 75 mg women; ≤ 2000 mg                                                                              | IOM 2000                                     |\n| Vitamin D           | 15 µg (20 µg over 70); ≤ 100 µg; `hardFromFood`                                                                | IOM 2011                                     |\n| Vitamin B12         | 2.4 µg; `hardFromFood`                                                                                         | IOM 1998                                     |\n| Folate              | 400 µg                                                                                                         | IOM 1998                                     |\n| Vitamin A           | 900 µg men, 700 µg women                                                                                       | IOM 2001                                     |\n| Vitamin E           | 15 mg                                                                                                          | IOM 2000                                     |\n| Vitamin K           | 120 µg men, 90 µg women                                                                                        | IOM 2001                                     |\n| Riboflavin          | 1.3 mg men, 1.1 mg women                                                                                       | IOM 1998                                     |\n| Choline             | 550 mg men, 425 mg women; ≤ 3500 mg                                                                            | IOM 1998                                     |\n\nUpper limits are set only where they apply to food: the IOM limits for magnesium, folate, vitamin A (preformed\nretinol) and vitamin E concern supplements and fortified foods, so they aren't maximums here. Sugars have no target:\nthe WHO limit is on free sugars, and a food's sugars include fruit's.\n\n## What's hard from vegan food alone\n\nHonest notes, shown as information rather than pressure (`hardFromFood` and `nutrient-note`):\n\n- **Vitamin B12:** plants don't provide it reliably; a supplement or fortified foods are needed.\n- **Vitamin D:** made mostly by the skin in sunlight; few foods have it, and winter sun in Portugal makes much less.\n  A blood test is the best guide.\n- **EPA and DHA:** almost only in fish and algae. The body makes a little from ALA, which is why ALA's target is\n  doubled; algae oil is the plant source of EPA and DHA themselves.\n- **Iodine:** plant foods have little, depending on the soil; iodized salt in small amounts or a little seaweed are\n  the usual sources.\n- **Iron and zinc:** reachable from food, but absorbed less, hence the higher targets; vitamin C with meals helps iron.\n- **Calcium:** reachable with calcium-set tofu, fortified drinks and sesame; spinach's calcium is barely absorbed.\n\n## Sources\n\n`NUTRITION_SOURCES` holds the full list, with DOIs checked against Crossref: the WHO Healthy Diet fact sheet; the IOM\nDietary Reference Intakes (2006 guide, and the 1997, 1998, 2000, 2001, 2005 and 2011 reports, the 2019 sodium and\npotassium report); the NIH Office of Dietary Supplements fact sheets (iron, zinc, iodine, calcium, vitamin D, vitamin\nB12, omega-3); EFSA's Dietary Reference Values summary (2017, updated 2019) and its 2010 opinion on fats; the Academy\nof Nutrition and Dietetics' 2016 position on vegetarian diets; the ISSN 2017 protein position stand; Morton et al.\n2018; the ACSM, AND and DC 2016 statement on nutrition and athletic performance; Mifflin et al. 1990; the WHO/FAO/UNU\n2007 protein and amino acid report; USDA FoodData Central; and INSA's Portuguese food composition table (PortFIR).",
+  "modules": [
+    {
+      "name": "food",
+      "summary": "",
+      "exports": [
+        {
+          "name": "FoodCategory",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/food/type",
+          "signatures": [
+            "type FoodCategory = \"legume\" | \"soy\" | \"grain\" | \"vegetable\" | \"fruit\" | \"seed\" | \"nut\" | \"cacao\" | \"drink\" | \"condiment\""
+          ],
+          "summary": "",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "Food",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/food/type",
+          "signatures": ["type Food = unknown"],
+          "summary": "One food, with its nutrients per 100 grams as eaten (cooked, drained or dry: `state` says which).",
+          "examples": [],
+          "members": [
+            {
+              "name": "identifier",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "title",
+              "type": "Translated<Locale>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "description",
+              "type": "Translated<Locale>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "category",
+              "type": "FoodCategory",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "picture",
+              "type": "Picture<Locale>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "state",
+              "type": "\"raw\" | \"dry\" | \"cooked\" | \"drained\" | \"frozen\" | \"as-sold\"",
+              "optional": false,
+              "summary": "How the 100 grams are weighed.",
+              "default": ""
+            },
+            {
+              "name": "per100Grams",
+              "type": "Nutrients",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "portion",
+              "type": "{ grams: number; words: Translated<Locale> }",
+              "optional": false,
+              "summary": "A usual portion, in grams, with its words (\"1 cup\", \"1 tablespoon\").",
+              "default": ""
+            },
+            {
+              "name": "why",
+              "type": "Translated<Locale>",
+              "optional": false,
+              "summary": "Why it is in the plan.",
+              "default": ""
+            },
+            {
+              "name": "usual",
+              "type": "boolean",
+              "optional": false,
+              "summary": "Already in the shopping (true) or added by the plan (false: `why` says what it brings).",
+              "default": ""
+            },
+            {
+              "name": "source",
+              "type": "string",
+              "optional": false,
+              "summary": "Where the numbers come from (a food composition table and its entry).",
+              "default": ""
+            },
+            {
+              "name": "storage",
+              "type": "Translated<Locale>",
+              "optional": true,
+              "summary": "How to keep it, when it matters.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "food-find",
+      "summary": "",
+      "exports": [
+        {
+          "name": "foodIndex",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/food-find",
+          "signatures": ["foodIndex(foods: readonly Food<Locale>[]): ReadonlyMap<string, Food<Locale>>"],
+          "summary": "Indexes foods by identifier, refusing two foods with the same one.",
+          "examples": ["const index = foodIndex(foods);\nfindFood(index, \"tofu\");"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "findFood",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/food-find",
+          "signatures": ["findFood(foods: FoodLookup<Locale>, identifier: string, user?: string): Food<Locale>"],
+          "summary": "Finds a food by its identifier, throwing a clear error when it isn't there.",
+          "examples": [
+            "findFood(foods, \"tofu\"); // the tofu\nfindFood(foods, \"seitan\", 'The recipe \"stew\"'); // throws: The recipe \"stew\" uses the unknown food \"seitan\"."
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "FoodLookup",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/food-find/type",
+          "signatures": ["type FoodLookup = readonly Food<Locale>[] | ReadonlyMap<string, Food<Locale>>"],
+          "summary": "Foods as a list or as an index by identifier (see `foodIndex`, faster for many lookups).",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "meal-choice",
+      "summary": "",
+      "exports": [
+        {
+          "name": "defaultRecipeFor",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/meal-choice",
+          "signatures": ["defaultRecipeFor(slot: MealSlot): string"],
+          "summary": "A slot's default recipe: its first Easy choice.",
+          "examples": ["defaultRecipeFor(breakfast); // \"oat-porridge\""],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "choicesFor",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/meal-choice",
+          "signatures": [
+            "choicesFor(slot: MealSlot<Locale>, style: RecipeStyle, recipes: readonly Recipe<Locale>[]): Recipe<Locale>[]"
+          ],
+          "summary": "A slot's choices of one style (Easy or Special), as recipes, in the plan's order.",
+          "examples": ["choicesFor(dinner, \"special\", recipes).map((recipe) => recipe.title.en);"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "dayPlanFor",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/meal-choice",
+          "signatures": ["dayPlanFor(mealPlan: MealPlan, record?: NutritionDay): PlannedMeal[]"],
+          "summary": "A day's plan, slot by slot: the record's choice when there is one, else the slot's default (one serving, not done).",
+          "examples": ["dayPlanFor(mealPlan, todayRecord).map((meal) => meal.recipe);"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "PlannedMeal",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/meal-choice/type",
+          "signatures": ["type PlannedMeal = unknown"],
+          "summary": "One slot of a day's plan: the recipe to eat and whether it is done.",
+          "examples": [],
+          "members": [
+            {
+              "name": "slot",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "recipe",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "servings",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "done",
+              "type": "boolean",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "chosen",
+              "type": "boolean",
+              "optional": false,
+              "summary": "True when the record chose it; false when it is the slot's default.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "meal-plan",
+      "summary": "",
+      "exports": [
+        {
+          "name": "MealSlot",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/meal-plan/type",
+          "signatures": ["type MealSlot = unknown"],
+          "summary": "A meal of the day, at its time, with its Easy and Special choices.",
+          "examples": [],
+          "members": [
+            {
+              "name": "identifier",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "title",
+              "type": "Translated<Locale>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "description",
+              "type": "Translated<Locale>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "at",
+              "type": "string",
+              "optional": false,
+              "summary": "Local time, `hh:mm`.",
+              "default": ""
+            },
+            {
+              "name": "easy",
+              "type": "readonly string[]",
+              "optional": false,
+              "summary": "Recipe identifiers: the Easy choices (the first is the default) and the Special ones.",
+              "default": ""
+            },
+            {
+              "name": "special",
+              "type": "readonly string[]",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "DailyHabit",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/meal-plan/type",
+          "signatures": ["type DailyHabit = unknown"],
+          "summary": "Something to take or do every day that isn't a meal (the doctor's B12, sunlight, water).",
+          "examples": [],
+          "members": [
+            {
+              "name": "identifier",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "title",
+              "type": "Translated<Locale>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "description",
+              "type": "Translated<Locale>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "at",
+              "type": "string",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "MealPlan",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/meal-plan/type",
+          "signatures": ["type MealPlan = unknown"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "identifier",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "title",
+              "type": "Translated<Locale>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "description",
+              "type": "Translated<Locale>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "slots",
+              "type": "readonly MealSlot<Locale>[]",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "habits",
+              "type": "readonly DailyHabit<Locale>[]",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "nutrient",
+      "summary": "",
+      "exports": [
+        {
+          "name": "NutrientName",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrient/type",
+          "signatures": [
+            "type NutrientName = \"energyKilocalories\" | \"proteinGrams\" | \"carbohydrateGrams\" | \"sugarGrams\" | \"fiberGrams\" | \"fatGrams\" | \"saturatedFatGrams\" | \"alphaLinolenicAcidGrams\" | \"long…"
+          ],
+          "summary": "Every nutrient the plan follows. Amounts: energy in kilocalories, the rest in the unit its name ends with.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "Nutrients",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrient/type",
+          "signatures": ["type Nutrients = Readonly<Partial<Record<NutrientName, number>>>"],
+          "summary": "Amounts of nutrients; a missing one counts as zero.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "nutrient-coverage",
+      "summary": "",
+      "exports": [
+        {
+          "name": "dayNutrients",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-coverage",
+          "signatures": ["dayNutrients(day: NutritionDay, context: NutritionContext): Nutrients"],
+          "summary": "What a day's record adds up to: every meal marked done (its recipe's serving × servings eaten), plus the extras.",
+          "examples": ["dayNutrients(day, { recipes, foods }).proteinGrams;"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "dayCoverage",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-coverage",
+          "signatures": [
+            "dayCoverage(day: NutritionDay, context: NutritionContext, targets: readonly NutrientTarget[]): NutrientCoverage[]"
+          ],
+          "summary": "Each target's nutrient on one day: the amount, its share of the target and whether it is below, within or above\n(the maximum respected).",
+          "examples": ["dayCoverage(day, { recipes, foods }, targets).filter((item) => item.state === \"below\");"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "averageCoverage",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-coverage",
+          "signatures": [
+            "averageCoverage(days: readonly NutritionDay[], context: NutritionContext, targets: readonly NutrientTarget[]): NutrientCoverage[]"
+          ],
+          "summary": "The average day over the given days (each recorded day counts once; none gives zeros).",
+          "examples": ["averageCoverage(lastSevenDays, { recipes, foods }, targets);"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "weekCoverage",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-coverage",
+          "signatures": [
+            "weekCoverage(days: readonly NutritionDay[], context: NutritionContext, targets: readonly NutrientTarget[]): WeekCoverage[]"
+          ],
+          "summary": "The average coverage of each week (Monday to Sunday) that has records, oldest first.",
+          "examples": ["weekCoverage(days, { recipes, foods }, targets).map((week) => week.weekStart);"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "mealsDone",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-coverage",
+          "signatures": ["mealsDone(day: NutritionDay, mealPlan: MealPlan): MealsDone"],
+          "summary": "How many of the plan's meal slots a day has done.",
+          "examples": ["mealsDone(day, mealPlan); // { done: 3, total: 5 }"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "coverageStreak",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-coverage",
+          "signatures": ["coverageStreak(days: readonly NutritionDay[], mealPlan: MealPlan, today: string): number"],
+          "summary": "Days in a row, back from `today` (`yyyy-mm-dd`), with every meal slot of the plan done. An unfinished today\ndoesn't break it.",
+          "examples": ["coverageStreak(days, mealPlan, \"2026-12-27\"); // 4"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "habitStreak",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-coverage",
+          "signatures": ["habitStreak(days: readonly NutritionDay[], identifier: string, today: string): number"],
+          "summary": "Days in a row, back from `today`, with a daily habit done. An unfinished today doesn't break it.",
+          "examples": ["habitStreak(days, \"vitamin-b12\", \"2026-12-27\");"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "NutritionContext",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrient-coverage/type",
+          "signatures": ["type NutritionContext = unknown"],
+          "summary": "The recipes and foods a record's meals and extras name.",
+          "examples": [],
+          "members": [
+            {
+              "name": "recipes",
+              "type": "readonly Recipe<Locale>[]",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "foods",
+              "type": "readonly Food<Locale>[]",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "CoverageState",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrient-coverage/type",
+          "signatures": ["type CoverageState = \"below\" | \"within\" | \"above\""],
+          "summary": "Under the minimum, between the minimum and the maximum, or over the maximum.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "NutrientCoverage",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrient-coverage/type",
+          "signatures": ["type NutrientCoverage = unknown"],
+          "summary": "One nutrient's amount against its target.",
+          "examples": [],
+          "members": [
+            {
+              "name": "nutrient",
+              "type": "NutrientName",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "amount",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "minimum",
+              "type": "number",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "maximum",
+              "type": "number",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "share",
+              "type": "number",
+              "optional": false,
+              "summary": "The amount as a share of the minimum (or of the maximum when there is only a maximum): 1 is 100%.",
+              "default": ""
+            },
+            {
+              "name": "state",
+              "type": "CoverageState",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "source",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "hardFromFood",
+              "type": "boolean",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "WeekCoverage",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrient-coverage/type",
+          "signatures": ["type WeekCoverage = unknown"],
+          "summary": "A week's average coverage (weeks start on Monday).",
+          "examples": [],
+          "members": [
+            {
+              "name": "weekStart",
+              "type": "string",
+              "optional": false,
+              "summary": "The week's Monday, `yyyy-mm-dd`.",
+              "default": ""
+            },
+            {
+              "name": "days",
+              "type": "number",
+              "optional": false,
+              "summary": "Days recorded in the week (the average's divisor).",
+              "default": ""
+            },
+            {
+              "name": "coverage",
+              "type": "readonly NutrientCoverage[]",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "MealsDone",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrient-coverage/type",
+          "signatures": ["type MealsDone = unknown"],
+          "summary": "Meal slots done out of the plan's slots.",
+          "examples": [],
+          "members": [
+            {
+              "name": "done",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "total",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "nutrient-note",
+      "summary": "",
+      "exports": [
+        {
+          "name": "NUTRIENT_NOTES",
+          "kind": "constant",
+          "import": "@sharadox/nutrition-web-library/nutrient-note",
+          "signatures": ["NUTRIENT_NOTES: Readonly<Partial<Record<NutrientName, Translated<\"en\" | \"pt\">>>>"],
+          "summary": "Short notes, in English and European Portuguese, for the nutrients whose targets need a word of context: what\nfood alone makes hard on a vegan diet, and the suggestions that aren't official targets. Information, never\nmedical advice.",
+          "examples": ["NUTRIENT_NOTES.vitaminDMicrograms?.en;"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "nutrientNote",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-note",
+          "signatures": ["nutrientNote(nutrient: NutrientName): Readonly<Record<\"en\" | \"pt\", string>> | undefined"],
+          "summary": "The note for a nutrient, when it has one.",
+          "examples": ["nutrientNote(\"vitaminB12Micrograms\")?.pt;"],
+          "members": [],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "nutrient-sum",
+      "summary": "",
+      "exports": [
+        {
+          "name": "scaleNutrients",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-sum",
+          "signatures": ["scaleNutrients(nutrients: Nutrients, factor: number): Nutrients"],
+          "summary": "Multiplies every amount by a factor.",
+          "examples": ["scaleNutrients({ proteinGrams: 4 }, 0.5); // { proteinGrams: 2 }"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "addNutrients",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-sum",
+          "signatures": [
+            "addNutrients(...list: readonly Readonly<Partial<Record<NutrientName, number>>>[]): Nutrients"
+          ],
+          "summary": "Adds amounts of nutrients together; a nutrient missing from one counts as zero there.",
+          "examples": [
+            "addNutrients({ proteinGrams: 1 }, { proteinGrams: 2, fiberGrams: 3 }); // { proteinGrams: 3, fiberGrams: 3 }"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "foodNutrients",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-sum",
+          "signatures": ["foodNutrients(food: Food, grams: number): Nutrients"],
+          "summary": "The nutrients in a weight of a food, from its amounts per 100 grams.",
+          "examples": ["foodNutrients(oats, 50); // half of oats.per100Grams"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "recipeNutrients",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-sum",
+          "signatures": [
+            "recipeNutrients(recipe: Recipe, foods: FoodLookup, options?: RecipeNutrientOptions): Nutrients"
+          ],
+          "summary": "The nutrients of a recipe's whole batch (every serving together). Optional ingredients are left out unless\n`includeOptional` is set; an ingredient naming an unknown food throws.",
+          "examples": [
+            "recipeNutrients(porridge, foods); // the batch\nrecipeNutrients(porridge, foods, { includeOptional: true }); // with the optional toppings"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "servingNutrients",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-sum",
+          "signatures": [
+            "servingNutrients(recipe: Recipe, foods: FoodLookup, options?: RecipeNutrientOptions): Nutrients"
+          ],
+          "summary": "The nutrients of one serving: the batch divided by its servings.",
+          "examples": ["servingNutrients(porridge, foods).proteinGrams;"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "RecipeNutrientOptions",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrient-sum/type",
+          "signatures": ["type RecipeNutrientOptions = unknown"],
+          "summary": "How a recipe's ingredients are counted.",
+          "examples": [],
+          "members": [
+            {
+              "name": "includeOptional",
+              "type": "boolean",
+              "optional": true,
+              "summary": "Count the optional ingredients too (left out by default).",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "nutrient-unit",
+      "summary": "",
+      "exports": [
+        {
+          "name": "NUTRIENT_UNITS",
+          "kind": "constant",
+          "import": "@sharadox/nutrition-web-library/nutrient-unit",
+          "signatures": ["NUTRIENT_UNITS: Readonly<Record<NutrientName, NutrientUnit>>"],
+          "summary": "Every nutrient's unit and display decimals, in the order the plan shows them (energy, macronutrients, fats,\nminerals, vitamins). Decimals follow how precisely the amount matters: whole kilocalories, tenths of grams,\nhundredths for lysine and riboflavin, whole milligrams and micrograms for the larger amounts.",
+          "examples": ["NUTRIENT_UNITS.ironMilligrams; // { unit: \"mg\", decimals: 1 }"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "NUTRIENT_NAMES",
+          "kind": "constant",
+          "import": "@sharadox/nutrition-web-library/nutrient-unit",
+          "signatures": ["NUTRIENT_NAMES: readonly NutrientName[]"],
+          "summary": "Every nutrient name, in display order.",
+          "examples": ["NUTRIENT_NAMES[0]; // \"energyKilocalories\""],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "NUTRIENT_TITLES",
+          "kind": "constant",
+          "import": "@sharadox/nutrition-web-library/nutrient-unit",
+          "signatures": ["NUTRIENT_TITLES: Readonly<Record<NutrientName, Translated<\"en\" | \"pt\">>>"],
+          "summary": "Every nutrient's name in English and European Portuguese, in Title Case.",
+          "examples": ["NUTRIENT_TITLES.fiberGrams.pt; // \"Fibra\""],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "nutrientUnit",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-unit",
+          "signatures": ["nutrientUnit(name: NutrientName): NutrientUnit"],
+          "summary": "A nutrient's unit and display decimals.",
+          "examples": ["nutrientUnit(\"vitaminB12Micrograms\"); // { unit: \"µg\", decimals: 1 }"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "formatNutrient",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrient-unit",
+          "signatures": ["formatNutrient(name: NutrientName, amount: number, locale: string): string"],
+          "summary": "Formats an amount with its unit, in the locale's numbers (a regional tag such as `pt-PT` or `en-US`).",
+          "examples": ["formatNutrient(\"proteinGrams\", 112.34, \"pt-PT\"); // \"112,3 g\""],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "NutrientUnitSymbol",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrient-unit/type",
+          "signatures": ["type NutrientUnitSymbol = \"kcal\" | \"g\" | \"mg\" | \"µg\""],
+          "summary": "The unit a nutrient is counted in.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "NutrientUnit",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrient-unit/type",
+          "signatures": ["type NutrientUnit = unknown"],
+          "summary": "A nutrient's unit and how many decimals it shows.",
+          "examples": [],
+          "members": [
+            {
+              "name": "unit",
+              "type": "NutrientUnitSymbol",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "decimals",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "nutrition-record",
+      "summary": "",
+      "exports": [
+        {
+          "name": "MealRecord",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrition-record/type",
+          "signatures": ["type MealRecord = unknown"],
+          "summary": "What was eaten at one meal slot.",
+          "examples": [],
+          "members": [
+            {
+              "name": "recipe",
+              "type": "string",
+              "optional": false,
+              "summary": "The recipe chosen (Easy or Special).",
+              "default": ""
+            },
+            {
+              "name": "servings",
+              "type": "number",
+              "optional": false,
+              "summary": "Servings eaten (1 by default).",
+              "default": ""
+            },
+            {
+              "name": "done",
+              "type": "boolean",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "NutritionDay",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrition-record/type",
+          "signatures": ["type NutritionDay = unknown"],
+          "summary": "One day's eating (`yyyy-mm-dd`, local): meals by slot, habits done, water.",
+          "examples": [],
+          "members": [
+            {
+              "name": "date",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "meals",
+              "type": "Readonly<Record<string, MealRecord>>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "habits",
+              "type": "Readonly<Record<string, boolean>>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "extras",
+              "type": "Readonly<Record<string, number>>",
+              "optional": true,
+              "summary": "Extra foods eaten outside the plan, by food identifier, in grams.",
+              "default": ""
+            },
+            {
+              "name": "waterLiters",
+              "type": "number",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "nutrition-source",
+      "summary": "",
+      "exports": [
+        {
+          "name": "NUTRITION_SOURCES",
+          "kind": "constant",
+          "import": "@sharadox/nutrition-web-library/nutrition-source",
+          "signatures": ["NUTRITION_SOURCES: readonly NutritionSource[]"],
+          "summary": "Every reference the nutrition targets and food data come from. Titles, years and DOIs were checked against\nCrossref and doi.org; pages without a DOI link to the organization's own page.\n\nThe primary set for targets is the Dietary Reference Intakes of the Institute of Medicine (now the National\nAcademies of Sciences, Engineering, and Medicine), because they state the vegetarian adjustments (iron × 1.8,\nzinc up to 50% more); EFSA's values are close and serve where the IOM has none (EPA and DHA).",
+          "examples": ["NUTRITION_SOURCES.map((source) => source.title);"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "findNutritionSource",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrition-source",
+          "signatures": ["findNutritionSource(identifier: string): NutritionSource"],
+          "summary": "Finds a source by its identifier, throwing for an unknown one.",
+          "examples": ["findNutritionSource(\"mifflin-st-jeor-1990\").title;"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "NutritionSource",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrition-source/type",
+          "signatures": ["type NutritionSource = unknown"],
+          "summary": "A reference the targets and foods come from.",
+          "examples": [],
+          "members": [
+            {
+              "name": "identifier",
+              "type": "string",
+              "optional": false,
+              "summary": "Kebab case, unique; what targets and foods name in their `source`.",
+              "default": ""
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "authors",
+              "type": "string",
+              "optional": false,
+              "summary": "The authors, or the organization that wrote it.",
+              "default": ""
+            },
+            {
+              "name": "year",
+              "type": "number",
+              "optional": true,
+              "summary": "Year of publication; left out for pages that are updated continually (see `consulted`).",
+              "default": ""
+            },
+            {
+              "name": "publication",
+              "type": "string",
+              "optional": true,
+              "summary": "Where it was published (a journal with volume and pages, a report series), when it matters.",
+              "default": ""
+            },
+            {
+              "name": "doi",
+              "type": "string",
+              "optional": true,
+              "summary": "Its DOI, when it has one (the address is then `https://doi.org/<doi>`).",
+              "default": ""
+            },
+            {
+              "name": "address",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "consulted",
+              "type": "string",
+              "optional": true,
+              "summary": "When a continually updated page was read, `yyyy-mm-dd`.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "nutrition-target",
+      "summary": "",
+      "exports": [
+        {
+          "name": "ageAt",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrition-target",
+          "signatures": ["ageAt(birthDate: string, today: string): number"],
+          "summary": "Whole years between a birth date and a day (both `yyyy-mm-dd`), the birthday itself counting.",
+          "examples": ["ageAt(\"1990-01-15\", \"2026-01-15\"); // 36"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "restingEnergy",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrition-target",
+          "signatures": ["restingEnergy(profile: NutritionProfile, today: string): number"],
+          "summary": "Resting energy in kilocalories a day by Mifflin-St Jeor (1990): 10 × kg + 6.25 × cm − 5 × age, + 5 for men,\n− 161 for women. The age is taken at `today` (`yyyy-mm-dd`).",
+          "examples": ["restingEnergy(profile, \"2026-12-27\"); // 1725 for a man of 25, 180 cm, 72 kg"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "dailyEnergy",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrition-target",
+          "signatures": ["dailyEnergy(profile: NutritionProfile, today: string): number"],
+          "summary": "Daily energy in kilocalories: resting × activity factor + training, then the goal (+250 gaining slowly, −300\nlosing slowly, 0 maintaining).",
+          "examples": [
+            "dailyEnergy(profile, \"2026-12-27\"); // 3115 for that man with activity 1.4, 450 training kilocalories, gaining slowly"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "nutritionTargets",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/nutrition-target",
+          "signatures": ["nutritionTargets(profile: NutritionProfile, today: string): NutritionTargets"],
+          "summary": "Every daily target for an adult on a vegan diet, from the profile at `today` (`yyyy-mm-dd`).\n\n- Energy: `dailyEnergy`, ±5% (Mifflin-St Jeor 1990).\n- Protein: at least `proteinPerKilogram` (1.6 by default) × kg (ISSN 2017; Morton 2018 found no further gain\n  above about 1.6). No maximum: more is safe for healthy kidneys, just not needed.\n- Fat: 20–35% of energy (IOM AMDR); saturated fat under 10% (WHO).\n- Carbohydrate: what energy leaves after protein and fat, never under 3 g/kg (ACSM 2016, light to moderate\n  training).\n- Fiber: at least 14 g per 1000 kcal (IOM). No upper reference exists; above about 60 g a day eating enough\n  energy gets harder, so raise it slowly, with water.\n- Minerals and vitamins: the IOM Recommended Dietary Allowances or Adequate Intakes for the person's sex and age\n  band, with the Tolerable Upper Intake Level as the maximum where it applies to food. Vegan adjustments: iron\n  × 1.8 and zinc × 1.5 (IOM 2001: plant iron and zinc are absorbed less); plant omega-3 (ALA) twice the\n  Adequate Intake (a suggestion when no EPA and DHA are eaten, after the Academy of Nutrition and Dietetics\n  2016); lysine 30 mg/kg (WHO/FAO/UNU 2007).\n- Information rather than push (`hardFromFood`): EPA and DHA 250 mg (EFSA 2010, no vegan target), vitamin D\n  (mostly made in sunlit skin) and vitamin B12 (only reliable from a supplement or fortified food).\n- Sugars have no target: the WHO limit is on free sugars, and a food's sugars count fruit's too.\n\nAdult references only: a profile under 19 throws.",
+          "examples": [
+            "nutritionTargets(profile, \"2026-12-27\").targets.find((target) => target.nutrient === \"ironMilligrams\");\n// { nutrient: \"ironMilligrams\", minimum: 14.4, maximum: 45, source: \"iom-micronutrients-2001\" }"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "NutritionProfile",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrition-target/type",
+          "signatures": ["type NutritionProfile = unknown"],
+          "summary": "The person the targets are for. Entered by them; never stored readable.",
+          "examples": [],
+          "members": [
+            {
+              "name": "birthDate",
+              "type": "string",
+              "optional": false,
+              "summary": "`yyyy-mm-dd`.",
+              "default": ""
+            },
+            {
+              "name": "sex",
+              "type": "\"male\" | \"female\"",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "heightCentimeters",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "weightKilograms",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "activityFactor",
+              "type": "number",
+              "optional": false,
+              "summary": "Daily life apart from training: 1.2 sedentary … 1.9 very active (the activity factor).",
+              "default": ""
+            },
+            {
+              "name": "trainingKilocalories",
+              "type": "number",
+              "optional": false,
+              "summary": "Average kilocalories a day spent training (the program's sessions and runs).",
+              "default": ""
+            },
+            {
+              "name": "goal",
+              "type": "\"maintain\" | \"gain-slowly\" | \"lose-slowly\"",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "proteinPerKilogram",
+              "type": "number",
+              "optional": true,
+              "summary": "Grams of protein per kilogram of body weight (1.6 by default).",
+              "default": ""
+            },
+            {
+              "name": "diet",
+              "type": "\"vegan\"",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "NutrientTarget",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrition-target/type",
+          "signatures": ["type NutrientTarget = unknown"],
+          "summary": "A target for one nutrient: at least, at most, or a range, with the source it comes from.",
+          "examples": [],
+          "members": [
+            {
+              "name": "nutrient",
+              "type": "NutrientName",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "minimum",
+              "type": "number",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "maximum",
+              "type": "number",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "source",
+              "type": "string",
+              "optional": false,
+              "summary": "Why this number (the reference and any vegan adjustment), as a source identifier.",
+              "default": ""
+            },
+            {
+              "name": "hardFromFood",
+              "type": "boolean",
+              "optional": true,
+              "summary": "True when food alone usually falls short for vegans (shown as information, never as a push).",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "NutritionTargets",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/nutrition-target/type",
+          "signatures": ["type NutritionTargets = unknown"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "restingKilocalories",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "dailyKilocalories",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "targets",
+              "type": "readonly NutrientTarget[]",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "picture",
+      "summary": "",
+      "exports": [
+        {
+          "name": "Picture",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/picture/type",
+          "signatures": [
+            "type Picture = { kind: \"drawing\"; source: string; alternative: Translated<Locale> } | { kind: \"photo\"; source: string; alternative: Translated<Locale>; author: string; license…"
+          ],
+          "summary": "The picture of a food or a recipe: an original drawing (an SVG file the site serves), a freely licensed photo\nwith its credit, or nothing yet (the application offers the owner's own photo in its place).",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "recipe",
+      "summary": "",
+      "exports": [
+        {
+          "name": "RecipeStyle",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/recipe/type",
+          "signatures": ["type RecipeStyle = \"easy\" | \"special\""],
+          "summary": "Easy: fast, every day. Special: takes longer, still healthy, tastier.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "Ingredient",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/recipe/type",
+          "signatures": ["type Ingredient = unknown"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "food",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "grams",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "words",
+              "type": "Translated<Locale>",
+              "optional": false,
+              "summary": "In kitchen words (\"2 tablespoons\", \"half a block\").",
+              "default": ""
+            },
+            {
+              "name": "optional",
+              "type": "boolean",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "Recipe",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/recipe/type",
+          "signatures": ["type Recipe = unknown"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "identifier",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "title",
+              "type": "Translated<Locale>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "description",
+              "type": "Translated<Locale>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "style",
+              "type": "RecipeStyle",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "slots",
+              "type": "readonly string[]",
+              "optional": false,
+              "summary": "The meal slots it fits (identifiers of the meal plan's slots).",
+              "default": ""
+            },
+            {
+              "name": "picture",
+              "type": "Picture<Locale>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "servings",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "minutes",
+              "type": "{ active: number; waiting: number }",
+              "optional": false,
+              "summary": "Minutes of hands-on work and of waiting (cooking, soaking), per batch.",
+              "default": ""
+            },
+            {
+              "name": "ingredients",
+              "type": "readonly Ingredient<Locale>[]",
+              "optional": false,
+              "summary": "Ingredients for every serving of the batch together.",
+              "default": ""
+            },
+            {
+              "name": "steps",
+              "type": "readonly Translated<Locale>[]",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "why",
+              "type": "Translated<Locale>",
+              "optional": false,
+              "summary": "Why it is in the plan: what it brings to the day.",
+              "default": ""
+            },
+            {
+              "name": "tips",
+              "type": "readonly Translated<Locale>[]",
+              "optional": false,
+              "summary": "Make ahead, keep, swap: short practical tips.",
+              "default": ""
+            },
+            {
+              "name": "keepsDays",
+              "type": "number",
+              "optional": true,
+              "summary": "Keeps in the fridge this many days (a batch recipe).",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "recipe-find",
+      "summary": "",
+      "exports": [
+        {
+          "name": "findRecipe",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/recipe-find",
+          "signatures": [
+            "findRecipe(recipes: readonly Recipe<Locale>[], identifier: string, user?: string): Recipe<Locale>"
+          ],
+          "summary": "Finds a recipe by its identifier, throwing a clear error when it isn't there.",
+          "examples": ["findRecipe(recipes, \"tofu-rice-bowl\");"],
+          "members": [],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shopping-list",
+      "summary": "",
+      "exports": [
+        {
+          "name": "shoppingList",
+          "kind": "function",
+          "import": "@sharadox/nutrition-web-library/shopping-list",
+          "signatures": [
+            "shoppingList(meals: readonly ShoppingMeal[], days: number, context: NutritionContext, options?: ShoppingListOptions): ShoppingList"
+          ],
+          "summary": "What to buy for `days` days of the given meals (each a recipe and the servings eaten a day): every food's total\ngrams and portions, grouped by category, with the plan's additions (`usual: false`) listed apart.",
+          "examples": ["shoppingList(dayPlanFor(mealPlan, today), 7, { recipes, foods }).groups;"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "ShoppingMeal",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/shopping-list/type",
+          "signatures": ["type ShoppingMeal = unknown"],
+          "summary": "A recipe eaten each day, and how many of its servings.",
+          "examples": [],
+          "members": [
+            {
+              "name": "recipe",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "servings",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "ShoppingItem",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/shopping-list/type",
+          "signatures": ["type ShoppingItem = unknown"],
+          "summary": "One food to buy.",
+          "examples": [],
+          "members": [
+            {
+              "name": "food",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "grams",
+              "type": "number",
+              "optional": false,
+              "summary": "Total grams over the days, rounded up to a whole gram.",
+              "default": ""
+            },
+            {
+              "name": "portions",
+              "type": "number",
+              "optional": false,
+              "summary": "The same in the food's usual portions, to one decimal.",
+              "default": ""
+            },
+            {
+              "name": "usual",
+              "type": "boolean",
+              "optional": false,
+              "summary": "False when the plan added it: new to buy.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "ShoppingGroup",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/shopping-list/type",
+          "signatures": ["type ShoppingGroup = unknown"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "category",
+              "type": "FoodCategory",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "items",
+              "type": "readonly ShoppingItem[]",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "ShoppingList",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/shopping-list/type",
+          "signatures": ["type ShoppingList = unknown"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "days",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "groups",
+              "type": "readonly ShoppingGroup[]",
+              "optional": false,
+              "summary": "By category (legumes first, condiments last), the largest amounts first.",
+              "default": ""
+            },
+            {
+              "name": "additions",
+              "type": "readonly string[]",
+              "optional": false,
+              "summary": "The foods the plan added (`usual: false`), so they stand out.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "ShoppingListOptions",
+          "kind": "type",
+          "import": "@sharadox/nutrition-web-library/shopping-list/type",
+          "signatures": ["type ShoppingListOptions = unknown"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "includeOptional",
+              "type": "boolean",
+              "optional": true,
+              "summary": "Buy the optional ingredients too (left out by default).",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    }
+  ]
+}
